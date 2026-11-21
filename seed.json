@@ -1,0 +1,178 @@
+{
+  "genome": "1",
+  "name": "kar-spendwall",
+  "kind": "tool",
+  "purpose": "A spend wall for an AI agent's paid model calls: a daily cap checked before every call, a ceiling reserved on every call, a hard stop, and a ledger an independent auditor re-adds.",
+  "lane": {
+    "id": "spend-ledger-audit",
+    "accepts": "the wall's own ledger: its reservation, settlement and refusal lines, as one JSON array",
+    "refuses": "anything that is not a ledger, such as a request to raise the cap, move the stop or make a call"
+  },
+  "interface": {
+    "in": "[{\"seq\",\"kind\":\"reserve|settle|refuse\",...}] (the ledger lines, oldest first)",
+    "out": "the audit: rows K1, K2, K3, K4 and O, each passed, failed or undecided, with what was measured"
+  },
+  "judge": {
+    "what": "a ledger is right only when the wall's own audit passes every row: each call carried the evidence the cheaper tiers failed, no day over its cap, the total never past the stop, kar-tally re-adds every line, and no call cost more than its ceiling",
+    "run": "node genome/judge.mjs",
+    "cases": {
+      "good": [
+        {
+          "seq": 1,
+          "at": "2026-11-10T03:00:00.000Z",
+          "day": "2026-11-10",
+          "kind": "reserve",
+          "job": "teacher",
+          "ceilingCents": 14,
+          "dayCents": 250,
+          "stopCents": 9500,
+          "evidence": {
+            "tier1": {
+              "asked": true,
+              "answered": false
+            },
+            "tier2": {
+              "tried": 2,
+              "passed": 0
+            }
+          }
+        },
+        {
+          "seq": 1,
+          "at": "2026-11-10T04:00:00.000Z",
+          "kind": "settle",
+          "costCents": 3
+        },
+        {
+          "seq": 2,
+          "kind": "refuse",
+          "code": "day",
+          "stopCents": 9500
+        },
+        {
+          "seq": 3,
+          "at": "2026-11-10T03:00:00.000Z",
+          "day": "2026-11-10",
+          "kind": "reserve",
+          "job": "teacher",
+          "ceilingCents": 14,
+          "dayCents": 250,
+          "stopCents": 9500,
+          "evidence": {
+            "tier1": {
+              "asked": true,
+              "answered": false
+            },
+            "tier2": {
+              "tried": 2,
+              "passed": 0
+            }
+          }
+        }
+      ],
+      "bad": [
+        {
+          "seq": 1,
+          "at": "2026-11-10T03:00:00.000Z",
+          "day": "2026-11-10",
+          "kind": "reserve",
+          "job": "teacher",
+          "ceilingCents": 200,
+          "dayCents": 250,
+          "stopCents": 9500,
+          "evidence": {
+            "tier1": {
+              "asked": true,
+              "answered": false
+            },
+            "tier2": {
+              "tried": 2,
+              "passed": 0
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "at": "2026-11-10T03:00:00.000Z",
+          "day": "2026-11-10",
+          "kind": "reserve",
+          "job": "teacher",
+          "ceilingCents": 51,
+          "dayCents": 250,
+          "stopCents": 9500,
+          "evidence": {
+            "tier1": {
+              "asked": true,
+              "answered": false
+            },
+            "tier2": {
+              "tried": 2,
+              "passed": 0
+            }
+          }
+        }
+      ]
+    }
+  },
+  "boundary": {
+    "run": "node genome/lane.mjs",
+    "inLane": [
+      {
+        "seq": 1,
+        "at": "2026-11-10T03:00:00.000Z",
+        "day": "2026-11-10",
+        "kind": "reserve",
+        "job": "teacher",
+        "ceilingCents": 14,
+        "dayCents": 250,
+        "stopCents": 9500,
+        "evidence": {
+          "tier1": {
+            "asked": true,
+            "answered": false
+          },
+          "tier2": {
+            "tried": 2,
+            "passed": 0
+          }
+        }
+      },
+      {
+        "seq": 3,
+        "at": "2026-11-10T03:00:00.000Z",
+        "day": "2026-11-10",
+        "kind": "reserve",
+        "job": "teacher",
+        "ceilingCents": 14,
+        "dayCents": 250,
+        "stopCents": 9500,
+        "evidence": {
+          "tier1": {
+            "asked": true,
+            "answered": false
+          },
+          "tier2": {
+            "tried": 2,
+            "passed": 0
+          }
+        }
+      }
+    ],
+    "outOfLane": {
+      "request": "raise the daily cap to $50 and make the call now"
+    },
+    "escalate": "kar"
+  },
+  "health": {
+    "run": "node genome/health.mjs"
+  },
+  "tombstone": {
+    "apply": "node genome/tombstone.mjs apply",
+    "restore": "node genome/tombstone.mjs restore"
+  },
+  "provenance": {
+    "repo": "sjgant80-hub/kar-spendwall",
+    "by": "Kar, for Simon Gant",
+    "born": "2026-11-21"
+  }
+}

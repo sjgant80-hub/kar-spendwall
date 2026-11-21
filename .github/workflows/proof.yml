@@ -10,7 +10,7 @@ jobs:
         with: { node-version: "22" }
       - run: npm ci
       - name: the law, the job, the harness, the audit, the wire end to end, the page
-        run: node --test test/wall.test.mjs test/teach.test.mjs test/sim.test.mjs test/audit.test.mjs test/wire.test.mjs test/page.test.mjs
+        run: node --test test/wall.test.mjs test/teach.test.mjs test/sim.test.mjs test/audit.test.mjs test/wire.test.mjs test/page.test.mjs test/genome.test.mjs
       - name: sixty days re-derived byte for byte (R)
         run: node tools/simulate.mjs --check
       - name: no key-shaped string in any tracked file (K6)
@@ -25,3 +25,7 @@ jobs:
             node /tmp/witness/witness.mjs mutate "src/$n.mjs" --timeout 60000 --cap 2000 --test node --test test/wall.test.mjs test/teach.test.mjs test/sim.test.mjs test/audit.test.mjs > "/tmp/w-$n.json" || true
             node tools/witness-check.mjs "$n" "/tmp/w-$n.json"
           done
+      - name: witness - every mutant of the estate genome cell (genome/cell.mjs) must die, and it never throws
+        run: |
+          node /tmp/witness/witness.mjs mutate genome/cell.mjs --cap 100000 --timeout 60000 --test node --test test/genome.test.mjs
+          for f in judge inLane health; do node /tmp/witness/witness.mjs fuzz genome/cell.mjs "$f"; done

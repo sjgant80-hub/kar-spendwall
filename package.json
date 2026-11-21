@@ -10,7 +10,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "test": "node --test test/wall.test.mjs test/teach.test.mjs test/sim.test.mjs test/wire.test.mjs test/page.test.mjs",
+    "test": "node --test test/wall.test.mjs test/teach.test.mjs test/sim.test.mjs test/wire.test.mjs test/page.test.mjs test/genome.test.mjs",
     "simulate": "node tools/simulate.mjs",
     "check": "node tools/simulate.mjs --check"
   },

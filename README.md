@@ -2,6 +2,8 @@
 
 **Live:** https://sjgant80-hub.github.io/kar-spendwall/
 
+This repository is a cell of the [estate genome](https://sjgant80-hub.github.io/estate-genome/): its `seed.json` and `genome/` let the birth check run its judge (the wall's own ledger audit), its lane, its health and its tombstone, on every push.
+
 A spend wall for an AI agent's paid model calls. The cheaper tiers go first. Before a request can go out, the wall
 reserves the most that call could possibly cost, on disk, against a daily cap and a hard stop. Afterwards it settles
 the call at what the API says it cost. Every attempt goes in a ledger, and kar-tally, an independent auditor from the
