@@ -217,7 +217,8 @@ out: {"ok": true, "code": "end_turn", "text": "...", "seq": 12,
 <section id="contract">
   <h2>What it will not do</h2>
   <ul>
-    <li>It will not send a request whose evidence does not say the cheaper tiers were tried and failed. It trusts what the job reports, and keeps that evidence in the ledger for anyone to check.</li>
+    <li>It will not send a request whose evidence does not say the cheaper tiers were tried and failed. It trusts what the job reports, and keeps that evidence in the ledger for anyone to check. There is one exception, and the agent cannot grant it to itself: a measurement under the owner's written approval (the next line).</li>
+    <li>It will not let a measurement skip that rule on the agent's own say-so. A measurement call (claim K7, added on 22 November 2026, in <a href="https://github.com/sjgant80-hub/kar-spendwall/blob/main/AMENDMENT-1.md">AMENDMENT-1.md</a>) is allowed only when the owner's approval is on file beside the ledger: his name, his own words quoted, and a cap in whole cents. The spend under that approval, plus the next call's whole worst case, may not pass the cap. The daily cap and the stop still apply, and no other job can use an approval. The first use was a frontier comparison run for the <a href="https://sjgant80-hub.github.io/browser-swarm/">Browser Swarm</a> measurement.</li>
     <li>It will not send a request before its whole worst case is reserved on disk.</li>
     <li>It will not retry: a retry would be a second spend under one reservation.</li>
     <li>It will not guess a price. A model with no flat published price is refused.</li>
