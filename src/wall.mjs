@@ -9,6 +9,7 @@
 //   replay   what the ledger proves: spend per UTC day, in total and per job (a call counts at its ceiling until settled)
 //   check    the wallet's own canDo, twice: once against today's cap, once against Kar's stop; the stop latches OFF
 //   escalate K1: the API only after tier 1 was asked without an answer and tier 2 was tried with nothing passing
+//   approvalOf K7: a measurement job (job 'measure') skips K1 only under Simon's written approval, and never past its cap
 //   plan     the entry to append BEFORE a request goes out: a reservation of the whole ceiling, or a refusal and why
 //   settle   the entry to append after: the call priced from the usage the API reported, rounded UP to the cent
 //   brief    the morning line, from the ledger alone
@@ -125,7 +126,8 @@ export function replay(entries) {
     s.days[e.day] = (s.days[e.day] || 0) + cost;
     s.jobs[job] = (s.jobs[job] || 0) + cost;
     s.total += cost;
-    s.charges.push({ seq: e.seq, job, day: e.day, cents: cost, bytes: nat(e.bytes), frame: nat(e.frame), tokensIn });
+    const approval = isObj(e.evidence) && typeof e.evidence.approval === 'string' ? e.evidence.approval : null;
+    s.charges.push({ seq: e.seq, job, day: e.day, cents: cost, bytes: nat(e.bytes), frame: nat(e.frame), tokensIn, ...(approval === null ? {} : { approval }) });
     s.rows.push({ seq: e.seq, kind: 'call', job, code: done ? 'settled' : 'unsettled', cents: cost });
     if (!done) s.open.push(e.seq);
   }
@@ -157,6 +159,7 @@ export function cleanEvidence(ev) {
   return {
     tier1: { asked: t1.asked === true, answered: t1.answered === true, what: cut(t1.what) },
     tier2: { tried: nat(t2.tried), passed: nat(t2.passed), model: cut(t2.model), dropped: (Array.isArray(t2.dropped) ? t2.dropped : []).filter((d) => typeof d === 'string').slice(0, 5).map(cut) },
+    ...(isObj(ev) && typeof ev.approval === 'string' ? { approval: cut(ev.approval) } : {}),   // K7, only when there is one: older entries keep their bytes
   };
 }
 
@@ -168,9 +171,21 @@ export function escalate(ev) {
   return { ok: true, why: '' };
 }
 
-/** plan(entries, req, settings, prices, at, haveKey) → { ok, entry, cfg }: what to append BEFORE anything goes out.
+/** approvalOf(approvals, id) → K7: { ok, id, capCents, why }. approvals is { id: { by, said, capCents, job } }, read from
+ *  Simon's approval files by the wire. An approval counts only when it is Simon's, quotes what he said, is for a
+ *  measurement and names a cap in whole cents. */
+export function approvalOf(approvals, id) {
+  if (typeof id !== 'string' || id === '') return { ok: false, why: 'a measurement call names no approval' };
+  const a = isObj(approvals) ? approvals[id] : null;
+  if (!isObj(a)) return { ok: false, why: 'no approval called ' + id + ' is on file' };
+  if (a.by !== 'Simon' || typeof a.said !== 'string' || a.said.trim().length < 10) return { ok: false, why: 'approval ' + id + ' is not Simon\'s own words' };
+  if (a.job !== 'measure' || !Number.isInteger(a.capCents) || a.capCents < 1) return { ok: false, why: 'approval ' + id + ' is not for a measurement with a cap in whole cents' };
+  return { ok: true, id, capCents: a.capCents, why: '' };
+}
+
+/** plan(entries, req, settings, prices, at, haveKey, approvals) → { ok, entry, cfg }: what to append BEFORE anything goes out.
  *  req = { job, evidence, bytes }. ok → a reservation of the call's whole ceiling; otherwise a refusal saying why. */
-export function plan(entries, req, settings, prices, at, haveKey) {
+export function plan(entries, req, settings, prices, at, haveKey, approvals) {
   const s = replay(entries), seq = s.last + 1, day = dayOf(at);
   const c = config(settings), cfg = c.ok ? c.cfg : DEFAULTS;
   const job = isObj(req) && typeof req.job === 'string' && req.job ? req.job : '?';
@@ -182,9 +197,16 @@ export function plan(entries, req, settings, prices, at, haveKey) {
   const r = rate(prices, cfg.model);
   if (r === null) return no('price', 'no price for ' + cfg.model + ', and the wall will not guess one');
   if (!isObj(req) || nat(req.bytes) === null) return no('size', 'the request has no size, so no ceiling can be set');
-  const e = escalate(req.evidence);
-  if (!e.ok) return no('tier', e.why);
   const need = ceiling(r, req.bytes, cfg);
+  if (job === 'measure') {
+    const a = approvalOf(approvals, isObj(req.evidence) ? req.evidence.approval : null);
+    if (!a.ok) return no('approval', a.why);
+    const spent = s.charges.filter((c) => c.approval === a.id).reduce((t, c) => t + c.cents, 0);
+    if (spent + need > a.capCents) return no('approval', 'this call could take the spend under ' + a.id + ' past its cap of ' + money(a.capCents) + ' (' + money(spent) + ' spent)');
+  } else {
+    const e = escalate(req.evidence);
+    if (!e.ok) return no('tier', e.why);
+  }
   const k = check(s, day, need, cfg);
   if (!k.ok) return no(k.code, k.why);
   return { ok: true, cfg, entry: { ...base, kind: 'reserve', model: cfg.model, effort: cfg.effort, maxTokens: cfg.maxTokens, bytes: req.bytes, ceilingCents: need, frame: cfg.frame, dayCents: cfg.dayCents, stopCents: cfg.stopCents, evidence: cleanEvidence(req.evidence) } };
@@ -234,4 +256,4 @@ export function findSecrets(text) {
 }
 
 export default { DEFAULTS, EFFORTS, NANO_PER_CENT, KEY_SHAPE, config, rate, cents, tokens, costCents, ceiling, bytesOf, dayOf,
-  replay, isOff, check, cleanEvidence, escalate, plan, settle, brief, toTally, findSecrets };
+  replay, isOff, check, cleanEvidence, escalate, approvalOf, plan, settle, brief, toTally, findSecrets };

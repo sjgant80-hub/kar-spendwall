@@ -6,9 +6,9 @@
   {
    "name": "wall",
    "file": "src/wall.mjs",
-   "sha256": "ba1734d58761d049203569ccfdb9feff411632e2093ec8dc26de13201086fd27",
-   "total": 112,
-   "killed": 112,
+   "sha256": "3b38f39ba5c43431d7d4892cf9025f51bc0052a0caec3b6b30d0591697e3a199",
+   "total": 132,
+   "killed": 132,
    "ignored": 0,
    "survived": 0
   },

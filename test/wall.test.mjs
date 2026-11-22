@@ -376,3 +376,37 @@ test('fuzz: the law never throws on garbage from outside', () => {
     brief(a, b, a); brief([a, b], {}, AT); toTally(a, b); toTally([a, b], {});
   }
 });
+
+test('K7: a measurement call needs Simon\'s written approval on file and stays under its cap', () => {
+  const at = '2026-11-22T19:00:00.000Z', P = JSON.parse(readFileSync(new URL('../data/prices.json', import.meta.url), 'utf8'));
+  const A = { m1: { id: 'm1', by: 'Simon', said: 'yes approve the frontier baseline spend, go', capCents: 40, job: 'measure' } };
+  const req = (approval) => ({ job: 'measure', evidence: { approval }, bytes: 2000 });
+  const ok = plan([], req('m1'), {}, P, at, true, A);
+  assert.equal(ok.ok, true); assert.equal(ok.entry.evidence.approval, 'm1'); assert.equal(ok.entry.kind, 'reserve');
+  assert.match(plan([], req('m1'), {}, P, at, true, {}).entry.why, /no approval called m1/);
+  assert.equal(plan([], req('m1'), {}, P, at, true, {}).entry.code, 'approval');
+  assert.match(plan([], req(''), {}, P, at, true, A).entry.why, /names no approval/);
+  assert.match(plan([], { job: 'measure', bytes: 2000 }, {}, P, at, true, A).entry.why, /names no approval/);
+  assert.match(plan([], req('m1'), {}, P, at, true, null).entry.why, /no approval called/);
+  assert.match(plan([], req('m1'), {}, P, at, true, { m1: { ...A.m1, by: 'Kar' } }).entry.why, /not Simon's own words/);
+  assert.match(plan([], req('m1'), {}, P, at, true, { m1: { ...A.m1, said: 'yes      ' } }).entry.why, /not Simon's own words/);
+  assert.equal(plan([], req('m1'), {}, P, at, true, { m1: { ...A.m1, said: 'yes go go!' } }).ok, true, 'ten characters is enough');
+  assert.match(plan([], req('m1'), {}, P, at, true, { m1: { ...A.m1, said: 7 } }).entry.why, /not Simon's own words/);
+  assert.match(plan([], req('m1'), {}, P, at, true, { m1: { ...A.m1, job: 'teacher' } }).entry.why, /not for a measurement/);
+  assert.match(plan([], req('m1'), {}, P, at, true, { m1: { ...A.m1, capCents: 0 } }).entry.why, /cap in whole cents/);
+  assert.match(plan([], req('m1'), {}, P, at, true, { m1: { ...A.m1, capCents: 1.5 } }).entry.why, /cap in whole cents/);
+  assert.match(plan([], req('m1'), {}, P, at, true, { m1: { ...A.m1, capCents: 1 } }).entry.why, /past its cap of \$0\.01/, 'a 1-cent cap is a valid approval, just too small');
+  const need = ok.entry.ceilingCents;
+  const spent = (c, appr = 'm1') => [{ seq: 1, at, day: '2026-11-22', job: 'measure', kind: 'reserve', ceilingCents: c, evidence: { approval: appr } }, { seq: 1, at, kind: 'settle', job: 'measure', costCents: c }];
+  assert.equal(plan(spent(40 - need), req('m1'), {}, P, at, true, A).ok, true, 'exactly at the cap is allowed');
+  assert.match(plan(spent(41 - need), req('m1'), {}, P, at, true, A).entry.why, /past its cap of \$0\.40 \(\$0\.\d\d spent\)/);
+  assert.equal(plan(spent(41 - need, 'other'), req('m1'), {}, P, at, true, A).ok, true, 'spend under another approval does not count');
+  assert.equal(plan(spent(240), req('m1'), {}, P, at, true, { m1: { ...A.m1, capCents: 9000 } }).entry.code, 'day', 'the day cap still binds');
+  assert.equal(plan([], { job: 'teacher', evidence: { approval: 'm1' }, bytes: 2000 }, {}, P, at, true, A).entry.code, 'tier', 'an approval does not let any other job skip K1');
+  assert.equal(replay(spent(5)).charges[0].approval, 'm1');
+  assert.equal('approval' in replay([{ seq: 1, at, day: '2026-11-22', job: 'x', kind: 'reserve', ceilingCents: 3 }]).charges[0], false);
+  assert.equal(W.cleanEvidence({ approval: 'm1' }).approval, 'm1');
+  assert.equal('approval' in W.cleanEvidence({ approval: 5 }), false);
+  assert.equal('approval' in W.cleanEvidence(null), false);
+  assert.deepEqual(W.approvalOf(A, 'm1'), { ok: true, id: 'm1', capCents: 40, why: '' });
+});

@@ -10,7 +10,7 @@
 // variable is removed from this process before the client exists, so no profile, token or endpoint in the environment
 // can take part.
 import Anthropic from '@anthropic-ai/sdk';
-import { readFileSync, openSync, writeSync, fsyncSync, closeSync, existsSync, mkdirSync, unlinkSync, statSync } from 'node:fs';
+import { readFileSync, openSync, writeSync, fsyncSync, closeSync, existsSync, mkdirSync, unlinkSync, statSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { userInfo } from 'node:os';
 import W from '../src/wall.mjs';
@@ -36,6 +36,12 @@ const KEYFILE = LOOP < 0 ? REAL_KEY : process.env.KAR_SPENDWALL_KEYFILE || '';
 const LEDGER = join(DIR, 'ledger.jsonl'), SETTINGS = join(DIR, 'settings.json'), LOCK = join(DIR, 'ledger.lock');
 const PRICES = JSON.parse(readFileSync(new URL('../data/prices.json', import.meta.url), 'utf8'));
 const out = (o) => process.stdout.write(JSON.stringify(o) + '\n');
+// K7: Simon's written approvals for measurement calls, one JSON file each in the ledger folder's approvals/ (never in a repo)
+const approvals = () => {
+  const dir = join(DIR, 'approvals'), out = {};
+  try { for (const f of readdirSync(dir)) if (f.endsWith('.json')) { const a = rd(join(dir, f), null); if (a && typeof a.id === 'string') out[a.id] = a; } } catch { /* none on file */ }
+  return out;
+};
 const same = (a, b) => resolve(a).toLowerCase() === resolve(b).toLowerCase();
 const rd = (p, fb) => { try { return JSON.parse(readFileSync(p, 'utf8')); } catch { return fb; } };
 const ledger = () => {
@@ -71,7 +77,7 @@ async function main() {
     const prompt = req && typeof req.prompt === 'string' ? req.prompt : '';
     const system = req && typeof req.system === 'string' ? req.system : '';
     const at = new Date().toISOString();
-    const p = W.plan(ledger(), { job: req && req.job, evidence: req && req.evidence, bytes: prompt ? W.bytesOf([system, prompt]) : null }, settings, PRICES, at, existsSync(KEYFILE));
+    const p = W.plan(ledger(), { job: req && req.job, evidence: req && req.evidence, bytes: prompt ? W.bytesOf([system, prompt]) : null }, settings, PRICES, at, existsSync(KEYFILE), approvals());
     append(p.entry);
     if (!p.ok) {
       out({ ok: false, code: p.entry.code, why: p.entry.why + (p.entry.code === 'key' ? ' (Simon puts it in ' + KEYFILE + ')' : ''), seq: p.entry.seq, brief: W.brief(ledger(), settings, at) });
