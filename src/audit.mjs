@@ -37,7 +37,7 @@ export function audit(entries, tally, approvals) {
     noEvidence++;
   }
   // "(S of CAP cents)" is everything charged under the approval, not only the credited calls
-  const credited = Object.keys(under).sort().filter((id) => under[id].calls > 0)
+  const credited = Object.keys(under).sort()   // an approval has an entry only once a call is credited under it
     .map((id) => under[id].calls + ' measure calls under Simon\'s approval ' + id + ' (' + spentUnder(id, Infinity) + ' of ' + under[id].cap + ' cents)');
   const k1 = credited.length
     ? escalated + ' passed escalation; ' + credited.join('; ') + '; ' + noEvidence + ' of ' + s.calls + ' calls without the evidence'
