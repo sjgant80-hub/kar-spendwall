@@ -95,3 +95,32 @@ test('K4 and O: an unreadable line, an overrun; kar-tally re-adds past a raised 
   assert.equal(audit('nope', verifyLedger).calls, 0);
   assert.ok('audit' in A);
 });
+
+// ── K1 applies K7 (AMENDMENT-1): a measurement call under Simon's approval, within its cap, is credited, never otherwise ──
+const APPR = { m1: { id: 'm1', by: 'Simon', said: 'yes approve the measurement spend', job: 'measure', capCents: 30 } };
+const meas = (seq, cents, o = {}) => res(seq, cents, { job: 'measure', evidence: { approval: 'm1' }, ...o });
+const k1 = (L, appr = APPR) => audit(L, verifyLedger, appr).rows.find((r) => r.id === 'K1');
+
+test('K1 credits a measure call under a valid approval, and reports it apart from the calls that passed escalation', () => {
+  const r = k1([res(1, 14), set(1, 5), meas(2, 10), set(2, 10)]);
+  assert.equal(r.pass, true);
+  assert.equal(r.measured, "1 passed escalation; 1 measure calls under Simon's approval m1 (10 of 30 cents); 0 of 2 calls without the evidence");
+});
+test('K1: allowed exactly at the cap; one cent over is refused', () => {
+  assert.equal(k1([meas(1, 20), set(1, 20), meas(2, 10), set(2, 10)]).pass, true, '30 of 30: exactly at the cap');
+  const over = k1([meas(1, 20), set(1, 20), meas(2, 11), set(2, 11)]);
+  assert.equal(over.pass, false, '31 of 30: one cent over');
+  assert.match(over.measured, /1 measure calls under Simon's approval m1 \(20 of 30 cents\); 1 of 2 calls without the evidence$/);
+});
+test('K1: a teacher call that names an approval, an unknown approval, or one that is not Simon\'s still fails', () => {
+  assert.equal(k1([res(1, 10, { evidence: { approval: 'm1' } }), set(1, 10)]).pass, false, 'only a measure job may use an approval');
+  assert.equal(k1([meas(1, 10, { evidence: { approval: 'nope' } }), set(1, 10)]).pass, false, 'no approval of that name on file');
+  assert.equal(k1([meas(1, 10), set(1, 10)], { m1: { ...APPR.m1, by: 'Kar' } }).pass, false, 'not Simon\'s');
+  assert.equal(k1([meas(1, 10), set(1, 10)], { m1: { ...APPR.m1, job: 'teacher' } }).pass, false, 'not for a measurement');
+  assert.equal(k1([meas(1, 10), set(1, 10)], {}).pass, false, 'no approvals passed at all');
+  assert.equal(k1([meas(1, 10), set(1, 10)], null).pass, false, 'approvals missing');
+});
+test('K1: an unsettled measure call is counted at its ceiling against the cap, as the wall books it', () => {
+  assert.equal(k1([meas(1, 31)]).pass, false, 'an open call at a 31-cent ceiling would take the spend past 30');
+  assert.equal(k1([meas(1, 30)]).pass, true);
+});

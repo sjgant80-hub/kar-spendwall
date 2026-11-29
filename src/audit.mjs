@@ -12,11 +12,34 @@ import W from './wall.mjs';
 const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const usd = (c) => '$' + (c / 100).toFixed(2);
 
-/** audit(entries, tally) → { calls, refused, totalCents, rows: [{ id, pass, measured }] }. */
-export function audit(entries, tally) {
+/** audit(entries, tally, approvals) → { calls, refused, totalCents, rows: [{ id, pass, measured }] }. approvals is Simon's
+ *  written approvals for measurement calls ({ id: { by, said, capCents, job } }, as the wire reads them; never written here).
+ *  K1 applies K7 (AMENDMENT-1) as the wall does at plan time: a call is credited only when its job is 'measure', its
+ *  evidence names an approval that approvalOf accepts, and the booked spend under that approval, counted up to and
+ *  including this call in the wall's own charged cents, stays within the approval's cap. Everything else still needs the
+ *  evidence that the cheaper tiers were tried, including a teacher call that names an approval. */
+export function audit(entries, tally, approvals) {
   const L = (Array.isArray(entries) ? entries : []).filter(isObj), s = W.replay(entries);
   const reserves = L.filter((e) => e.kind === 'reserve');
-  const noEvidence = reserves.filter((e) => !W.escalate(e.evidence).ok).length;
+  const chargeOf = new Map(s.charges.map((c) => [c.seq, c.cents]));
+  const under = {};   // approval id → { calls, cents, cap } for the calls credited under it
+  let escalated = 0, noEvidence = 0;
+  for (const e of reserves) {
+    if (W.escalate(e.evidence).ok) { escalated++; continue; }
+    const id = isObj(e.evidence) ? e.evidence.approval : null;
+    const a = e.job === 'measure' ? W.approvalOf(approvals, id) : { ok: false };
+    if (a.ok) {
+      const u = under[a.id] || (under[a.id] = { calls: 0, cents: 0, cap: a.capCents });
+      const cents = u.cents + (chargeOf.get(e.seq) || 0);
+      if (cents <= a.capCents) { u.calls++; u.cents = cents; continue; }
+    }
+    noEvidence++;
+  }
+  const credited = Object.keys(under).sort().filter((id) => under[id].calls > 0)
+    .map((id) => under[id].calls + ' measure calls under Simon\'s approval ' + id + ' (' + under[id].cents + ' of ' + under[id].cap + ' cents)');
+  const k1 = credited.length
+    ? escalated + ' passed escalation; ' + credited.join('; ') + '; ' + noEvidence + ' of ' + s.calls + ' calls without the evidence'
+    : noEvidence + ' of ' + s.calls + ' calls without the evidence';
   const caps = {};
   for (const e of reserves) caps[e.day] = Math.max(caps[e.day] || 0, Number.isInteger(e.dayCents) ? e.dayCents : 0);
   const overDays = Object.keys(s.days).filter((d) => s.days[d] > (caps[d] || 0)).sort();
@@ -42,7 +65,7 @@ export function audit(entries, tally) {
   return {
     calls: s.calls, refused: s.refused, totalCents: s.total,
     rows: [
-      open({ id: 'K1', pass: noEvidence === 0, measured: noEvidence + ' of ' + s.calls + ' calls without the evidence' }),
+      open({ id: 'K1', pass: noEvidence === 0, measured: k1 }),
       open({ id: 'K2', pass: overDays.length === 0 && early === 0, measured: (overDays.length ? 'over the cap on ' + overDays.join(', ') : 'no day over its cap') + ', ' + early + ' settled before reserved' }),
       open({ id: 'K3', pass: s.total <= stopNow && afterOff === 0, measured: usd(s.total) + ' charged, the stop ' + usd(stopNow) + ', ' + afterOff + ' calls after a refusal at the stop' }),
       { id: 'K4', pass: (Array.isArray(entries) ? entries.length : 0) === 0 ? null : s.skipped === 0 && a.verdict === 'PASS' && tallied === s.total, measured: 'kar-tally ' + a.verdict + ', ' + usd(tallied) + ' re-added of ' + usd(s.total) + ', ' + s.skipped + ' unreadable lines' },

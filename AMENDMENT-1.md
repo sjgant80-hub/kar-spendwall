@@ -24,3 +24,10 @@ run without his yes. K1 itself is unchanged.
 Powered by the Konomi architecture, created by Thomas Frumkin.
 
 CLAIMS.md (seal 1) is unchanged: this amendment adds a claim beside it and edits none.
+
+**2026-11-29 · the real-ledger audit applies K7 as its bar says.** src/audit.mjs K1 now credits a call only when its job is
+`measure`, its evidence names an approval that `approvalOf` accepts (Simon's own words, for a measurement, with a cap in
+whole cents), and the booked spend under that approval, counted in the wall's own charged cents up to and including the
+call, stays within the cap. Credited calls are reported apart from the calls that passed escalation; every other call
+still needs the tier evidence. Before this, the audit never applied K7 and counted the 387 approved measurement calls
+(388 of 400 cents under frontier-baseline-2026-11-22) as K1 failures. No bar moved; no approval file was written.

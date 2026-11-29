@@ -3,7 +3,7 @@
 // own bars and re-added by kar-tally, plus the morning line. Local only: it reads files and prints.
 //   node tools/audit.mjs [ledger.jsonl] [--json] [--write]
 // --write is run by hand and its receipt committed by hand: data/real.json is only as fresh as the date it carries.
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { userInfo } from 'node:os';
 import A from '../src/audit.mjs';
@@ -18,7 +18,10 @@ let L = [];
 try { L = readFileSync(file, 'utf8').split(/\r?\n/).filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }); } catch {}
 let settings = {};
 try { settings = JSON.parse(readFileSync(join(DIR, 'settings.json'), 'utf8')); } catch {}
-const a = A.audit(L, verifyLedger), line = W.brief(L, settings, new Date().toISOString());
+// K7: Simon's written approvals, read exactly as the wire (tools/ask.mjs) reads them; this tool never writes one
+const approvals = {};
+try { for (const f of readdirSync(join(DIR, 'approvals'))) if (f.endsWith('.json')) { try { const x = JSON.parse(readFileSync(join(DIR, 'approvals', f), 'utf8')); if (x && typeof x.id === 'string') approvals[x.id] = x; } catch { /* unreadable: not an approval */ } } } catch { /* none on file */ }
+const a = A.audit(L, verifyLedger, approvals), line = W.brief(L, settings, new Date().toISOString());
 // --write: the receipt the page shows (data/real.json): whether a ledger and a key file exist, counts, totals and each
 // row's verdict; never a prompt, an answer, the evidence or the key itself, which stay on this machine only
 if (process.argv.includes('--write')) {
