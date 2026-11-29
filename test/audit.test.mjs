@@ -104,13 +104,13 @@ const k1 = (L, appr = APPR) => audit(L, verifyLedger, appr).rows.find((r) => r.i
 test('K1 credits a measure call under a valid approval, and reports it apart from the calls that passed escalation', () => {
   const r = k1([res(1, 14), set(1, 5), meas(2, 10), set(2, 10)]);
   assert.equal(r.pass, true);
-  assert.equal(r.measured, "1 passed escalation; 1 measure calls under Simon's approval m1 (10 of 30 cents); 0 of 2 calls without the evidence");
+  assert.equal(r.measured, "1 passed escalation; 1 measure call under Simon's approval m1 (10 of 30 cents); 0 of 2 calls without the evidence");
 });
 test('K1: allowed exactly at the cap; one cent over is refused', () => {
   assert.equal(k1([meas(1, 20), set(1, 20), meas(2, 10), set(2, 10)]).pass, true, '30 of 30: exactly at the cap');
   const over = k1([meas(1, 20), set(1, 20), meas(2, 11), set(2, 11)]);
   assert.equal(over.pass, false, '31 of 30: one cent over');
-  assert.match(over.measured, /1 measure calls under Simon's approval m1 \(31 of 30 cents\); 1 of 2 calls without the evidence$/, 'the figure is everything charged under m1');
+  assert.match(over.measured, /1 measure call under Simon's approval m1 \(31 of 30 cents\); 1 of 2 calls without the evidence$/, 'the figure is everything charged under m1');
 });
 test('K1: a teacher call that names an approval, an unknown approval, or one that is not Simon\'s still fails', () => {
   assert.equal(k1([res(1, 10, { evidence: { approval: 'm1' } }), set(1, 10)]).pass, false, 'only a measure job may use an approval');
@@ -133,8 +133,12 @@ test('K1 counts the spend under an approval as the wall does: every charge namin
   const A100 = { m1: { ...APPR.m1, capCents: 100 } };
   const r = k1([meas(1, 90), set(1, 90), meas(2, 20), set(2, 20), meas(3, 5), set(3, 5)], A100);
   assert.equal(r.pass, false);
-  assert.equal(r.measured, "0 passed escalation; 1 measure calls under Simon's approval m1 (115 of 100 cents); 2 of 3 calls without the evidence");
+  assert.equal(r.measured, "0 passed escalation; 1 measure call under Simon's approval m1 (115 of 100 cents); 2 of 3 calls without the evidence");
   // a call that passed escalation but names the approval still counts toward the approval's spend
   const mixed = k1([res(1, 95, { job: 'measure', evidence: { ...GOOD, approval: 'm1' } }), set(1, 95), meas(2, 10), set(2, 10)], A100);
   assert.equal(mixed.pass, false, '95 already charged under m1, so a 10-cent call takes it past 100');
+});
+test('K1 says "1 measure call" and "N measure calls"', () => {
+  assert.match(k1([meas(1, 10), set(1, 10)]).measured, /^0 passed escalation; 1 measure call under Simon's approval m1 \(10 of 30 cents\);/);
+  assert.match(k1([meas(1, 10), set(1, 10), meas(2, 10), set(2, 10)]).measured, /^0 passed escalation; 2 measure calls under Simon's approval m1 \(20 of 30 cents\);/);
 });
