@@ -124,3 +124,7 @@ test('K1: an unsettled measure call is counted at its ceiling against the cap, a
   assert.equal(k1([meas(1, 31)]).pass, false, 'an open call at a 31-cent ceiling would take the spend past 30');
   assert.equal(k1([meas(1, 30)]).pass, true);
 });
+test('K1: an approval with no call credited under it is not named in the line', () => {
+  // the only call under m1 is past the cap: m1 credits nothing, so the line is the plain one
+  assert.equal(k1([meas(1, 31), set(1, 31)]).measured, '1 of 1 calls without the evidence');
+});
