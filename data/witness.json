@@ -33,9 +33,9 @@
   {
    "name": "audit",
    "file": "src/audit.mjs",
-   "sha256": "0f677526d4f0d2e182863a0f16948688f71c99e89b3e28fed2973f3ff8359678",
-   "total": 53,
-   "killed": 53,
+   "sha256": "bd36c737d90f7066720005748fc5c1eb2981d1ea8c74d59bbfac5c55fec49e36",
+   "total": 54,
+   "killed": 54,
    "ignored": 0,
    "survived": 0
   }
