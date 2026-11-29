@@ -1,35 +1,35 @@
 {
- "at": "2026-11-10",
- "present": false,
- "keyInstalled": false,
- "calls": 0,
- "refused": 0,
- "totalCents": 0,
+ "at": "2026-11-29",
+ "present": true,
+ "keyInstalled": true,
+ "calls": 422,
+ "refused": 6,
+ "totalCents": 497,
  "rows": [
   {
    "id": "K1",
-   "pass": null,
-   "measured": "no call yet"
+   "pass": true,
+   "measured": "35 passed escalation; 387 measure calls under Simon's approval frontier-baseline-2026-11-22 (388 of 400 cents); 0 of 422 calls without the evidence"
   },
   {
    "id": "K2",
-   "pass": null,
-   "measured": "no call yet"
+   "pass": true,
+   "measured": "no day over its cap, 0 settled before reserved"
   },
   {
    "id": "K3",
-   "pass": null,
-   "measured": "no call yet"
+   "pass": true,
+   "measured": "$4.97 charged, the stop $95.00, 0 calls after a refusal at the stop"
   },
   {
    "id": "K4",
-   "pass": null,
-   "measured": "kar-tally PASS, $0.00 re-added of $0.00, 0 unreadable lines"
+   "pass": true,
+   "measured": "kar-tally PASS, $4.97 re-added of $4.97, 0 unreadable lines"
   },
   {
    "id": "O",
-   "pass": null,
-   "measured": "no call yet"
+   "pass": true,
+   "measured": "0 overruns; 0 of 422 answered calls read more input tokens than bytes plus the allowance (the ceiling assumes none do)"
   }
  ]
 }
