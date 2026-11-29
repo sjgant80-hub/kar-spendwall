@@ -21,22 +21,24 @@ const usd = (c) => '$' + (c / 100).toFixed(2);
 export function audit(entries, tally, approvals) {
   const L = (Array.isArray(entries) ? entries : []).filter(isObj), s = W.replay(entries);
   const reserves = L.filter((e) => e.kind === 'reserve');
-  const chargeOf = new Map(s.charges.map((c) => [c.seq, c.cents]));
-  const under = {};   // approval id → { calls, cents, cap } for the calls credited under it
+  // the spend under an approval is counted as the wall counts it (plan: s.charges.filter(c => c.approval === id)): every
+  // charge naming the approval, credited or not, up to and including this call
+  const spentUnder = (id, seq) => s.charges.reduce((t, c) => (c.approval === id && c.seq <= seq ? t + c.cents : t), 0);
+  const under = {};   // approval id → { calls credited, cap }
   let escalated = 0, noEvidence = 0;
   for (const e of reserves) {
     if (W.escalate(e.evidence).ok) { escalated++; continue; }
     const id = isObj(e.evidence) ? e.evidence.approval : null;
     const a = e.job === 'measure' ? W.approvalOf(approvals, id) : { ok: false };
-    if (a.ok) {
-      const u = under[a.id] || (under[a.id] = { calls: 0, cents: 0, cap: a.capCents });
-      const cents = u.cents + (chargeOf.get(e.seq) || 0);
-      if (cents <= a.capCents) { u.calls++; u.cents = cents; continue; }
+    if (a.ok && spentUnder(a.id, e.seq) <= a.capCents) {
+      (under[a.id] || (under[a.id] = { calls: 0, cap: a.capCents })).calls++;
+      continue;
     }
     noEvidence++;
   }
+  // "(S of CAP cents)" is everything charged under the approval, not only the credited calls
   const credited = Object.keys(under).sort().filter((id) => under[id].calls > 0)
-    .map((id) => under[id].calls + ' measure calls under Simon\'s approval ' + id + ' (' + under[id].cents + ' of ' + under[id].cap + ' cents)');
+    .map((id) => under[id].calls + ' measure calls under Simon\'s approval ' + id + ' (' + spentUnder(id, Infinity) + ' of ' + under[id].cap + ' cents)');
   const k1 = credited.length
     ? escalated + ' passed escalation; ' + credited.join('; ') + '; ' + noEvidence + ' of ' + s.calls + ' calls without the evidence'
     : noEvidence + ' of ' + s.calls + ' calls without the evidence';

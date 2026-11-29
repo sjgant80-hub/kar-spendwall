@@ -110,7 +110,7 @@ test('K1: allowed exactly at the cap; one cent over is refused', () => {
   assert.equal(k1([meas(1, 20), set(1, 20), meas(2, 10), set(2, 10)]).pass, true, '30 of 30: exactly at the cap');
   const over = k1([meas(1, 20), set(1, 20), meas(2, 11), set(2, 11)]);
   assert.equal(over.pass, false, '31 of 30: one cent over');
-  assert.match(over.measured, /1 measure calls under Simon's approval m1 \(20 of 30 cents\); 1 of 2 calls without the evidence$/);
+  assert.match(over.measured, /1 measure calls under Simon's approval m1 \(31 of 30 cents\); 1 of 2 calls without the evidence$/, 'the figure is everything charged under m1');
 });
 test('K1: a teacher call that names an approval, an unknown approval, or one that is not Simon\'s still fails', () => {
   assert.equal(k1([res(1, 10, { evidence: { approval: 'm1' } }), set(1, 10)]).pass, false, 'only a measure job may use an approval');
@@ -127,4 +127,14 @@ test('K1: an unsettled measure call is counted at its ceiling against the cap, a
 test('K1: an approval with no call credited under it is not named in the line', () => {
   // the only call under m1 is past the cap: m1 credits nothing, so the line is the plain one
   assert.equal(k1([meas(1, 31), set(1, 31)]).measured, '1 of 1 calls without the evidence');
+});
+test('K1 counts the spend under an approval as the wall does: every charge naming it, credited or not', () => {
+  // cap 100: 90 credited; 20 takes it to 110, not credited; a later 5 finds 115 spent and must not be credited either
+  const A100 = { m1: { ...APPR.m1, capCents: 100 } };
+  const r = k1([meas(1, 90), set(1, 90), meas(2, 20), set(2, 20), meas(3, 5), set(3, 5)], A100);
+  assert.equal(r.pass, false);
+  assert.equal(r.measured, "0 passed escalation; 1 measure calls under Simon's approval m1 (115 of 100 cents); 2 of 3 calls without the evidence");
+  // a call that passed escalation but names the approval still counts toward the approval's spend
+  const mixed = k1([res(1, 95, { job: 'measure', evidence: { ...GOOD, approval: 'm1' } }), set(1, 95), meas(2, 10), set(2, 10)], A100);
+  assert.equal(mixed.pass, false, '95 already charged under m1, so a 10-cent call takes it past 100');
 });
